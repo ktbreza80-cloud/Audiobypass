@@ -392,7 +392,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
         <input class="inp" type="text" id="linkInput5" placeholder="Link 5 (opsional)">
       </div>
       <button class="btn btn-p" id="ambilLinkBtn" onclick="ambilAudioDariLink()">Ambil Audio dari Link</button>
-      <div class="tip" id="linkTip"><b>Akses Link</b> · Paket Permanen (1 link) & Pro (5 link) · YT/TikTok/SC</div>
+      <div class="tip" id="linkTip"><b>Akses Link</b> · Free & Permanen (1 link) · Pro (5 link) · YT/TikTok/SC</div>
     </div>
 
     <div class="player empty" id="playerBox">
@@ -686,6 +686,7 @@ const FREE_LIMIT = 2;
 const FREE_EVENT_LIMIT = 5; // limit free saat event 24 jam
 const FREE_DISCORD_LIMIT = 4; // free naik jadi 4/hari jika join Discord server
 const LINK_LIMIT_PERM = 1; // Permanen: 1 link
+const LINK_LIMIT_FREE = 1; // Free: 1 link (tetap kena limit harian free)
 const LINK_LIMIT_PRO = 5;  // Pro / Trial Pro: 5 link
 const DISCORD_INVITE = 'https://discord.gg/mURvUzW54';
 const DISCORD_GUILD_ID = '1441115057244213303'; // Rezzz Studio
@@ -2486,6 +2487,7 @@ async function renderHistory(silent) {
 function getLinkLimit() {
   if (isPro) return LINK_LIMIT_PRO;
   if (isPremium && isPermanent) return LINK_LIMIT_PERM;
+  if (!isPremium) return LINK_LIMIT_FREE;
   return 0;
 }
 
@@ -2503,7 +2505,7 @@ function updateLinkInputUI() {
     if (single) single.style.display = 'block';
     if (tip) {
       if (lim === 1) {
-        tip.innerHTML = '<b>Permanen</b> · 1 link · auto <b>3x / -6dB</b> · tanpa pitch · YT/TikTok/SC<br><span style="opacity:.85">Mau ' + LINK_LIMIT_PRO + ' link? Upgrade ke <b>Pro</b> di Toko</span>';
+        tip.innerHTML = (isPremium ? '<b>Permanen</b>' : '<b>Free</b>') + ' · 1 link · auto <b>3x / -6dB</b> · tanpa pitch · YT/TikTok/SC<br><span style="opacity:.85">' + (isPremium ? '' : 'Kena limit harian free · ') + 'Mau ' + LINK_LIMIT_PRO + ' link? Upgrade ke <b>Pro</b> di Toko</span>';
       } else {
         tip.innerHTML = '<b>Fitur link terkunci</b> · Tersedia di paket <b>Permanen</b> (1 link) dan <b>Pro</b> (' + LINK_LIMIT_PRO + ' link).<br><span style="opacity:.85">Upload file tetap gratis sesuai limit. Lihat tab <b>Toko</b>.</span>';
       }
