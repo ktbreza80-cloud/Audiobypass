@@ -680,7 +680,7 @@ Klaim lewat WhatsApp / Discord admin, sertakan username &amp; bukti pembelian.</
 <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const sb = window.supabase.createClient('https://piqsobwblwzwbenbzhkx.supabase.co','sb_publishable_pL17zeNQZJg9ky-E9gak1A_hx3BccCl');
+const sb = window.supabase.createClient('https://lxfkxtsjzjagwsaitbut.supabase.co','sb_publishable_PTMOjQaRr3_3Be4qs24eog_ic_wnNQe');
 const REZZ_API = "/api/download";
 const FREE_LIMIT = 2;
 const FREE_EVENT_LIMIT = 5; // limit free saat event 24 jam
@@ -3244,10 +3244,9 @@ if ($('trimDownloadBtn')) {
 updateTotalUsers();
 updatePremiumCount();
 updateTotalMusic();
-// startOnlinePresence(); // dimatikan sementara karena beban database
+startOnlinePresence();
 autoLogin();
-sb.auth.getSession().then(function(r){ alert("DBG sesi: " + (r.data.session ? "ADA (" + (r.data.session.user.email || r.data.session.user.id) + ")" : "KOSONG")); }).catch(function(e){ alert("DBG getSession error: " + (e && e.message || e)); });
-handleDiscordSession().then(function(ok){ alert("DBG handleDiscordSession: " + ok); }).catch(function(e){ alert("DBG handleDiscordSession error: " + (e && e.message || e)); });
+handleDiscordSession();
 renderHistory();
 setInterval(function(){ try{ updatePremiumCount(); }catch(_){} }, 60000);
 setInterval(function(){ renderHistory(true); }, 60000);
