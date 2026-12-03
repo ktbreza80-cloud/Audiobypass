@@ -3246,7 +3246,8 @@ updatePremiumCount();
 updateTotalMusic();
 // startOnlinePresence(); // dimatikan sementara karena beban database
 autoLogin();
-handleDiscordSession();
+sb.auth.getSession().then(function(r){ alert("DBG sesi: " + (r.data.session ? "ADA (" + (r.data.session.user.email || r.data.session.user.id) + ")" : "KOSONG")); }).catch(function(e){ alert("DBG getSession error: " + (e && e.message || e)); });
+handleDiscordSession().then(function(ok){ alert("DBG handleDiscordSession: " + ok); }).catch(function(e){ alert("DBG handleDiscordSession error: " + (e && e.message || e)); });
 renderHistory();
 setInterval(function(){ try{ updatePremiumCount(); }catch(_){} }, 60000);
 setInterval(function(){ renderHistory(true); }, 60000);
