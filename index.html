@@ -187,6 +187,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .pkg.feat{grid-column:1/-1;background:var(--o);color:#fff;padding:20px 18px;box-shadow:6px 6px 0 var(--ink)}
 .pkg.feat .pkg-name{color:var(--o2);font-size:14px}
 .pkg.feat .pkg-price{color:#fff;font-size:30px}
+.pkg.feat .pkg-old{color:#e0dcff}
 .pkg.feat div[style]{color:var(--o2)!important}
 .ben-list{list-style:none;margin:8px 0 14px}
 .ben-list li{position:relative;padding:6px 0 6px 30px;font-size:13px;line-height:1.4}
@@ -368,12 +369,12 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <div class="tip" id="modeTip"><b>Bypass</b> · edit baru (3x). <b>Clean</b> · rapikan file yang sudah pernah di-edit (1x, lebih bersih). <b>Manual</b> · atur sendiri.</div>
 
     <div class="label step" style="margin-top:18px;margin-bottom:0"><em>2</em>Ambil audio</div>
-    <div class="tabs">
-      <button class="tab on" id="btnUploadMode" onclick="switchMode('upload')">Upload</button>
+    <div class="tabs" id="srcTabs" style="display:none">
       <button class="tab" id="btnLinkMode" onclick="switchMode('link')">Dari Link</button>
+      <button class="tab" id="btnUploadMode" onclick="switchMode('upload')">Upload</button>
     </div>
 
-    <div id="uploadMode">
+    <div id="uploadMode" style="display:none">
       <label class="drop" for="audioFile">
         <div class="drop-i">☁</div>
         <div class="drop-t">Klik atau tarik file audio</div>
@@ -382,7 +383,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
       <input type="file" id="audioFile" accept="audio/*" multiple>
     </div>
 
-    <div id="linkMode" style="display:none">
+    <div id="linkMode">
       <input class="inp" type="text" id="linkInput" placeholder="Tempel link YouTube / TikTok / SoundCloud">
       <div id="linkInputsPro" style="display:none">
         <input class="inp" type="text" id="linkInput1" placeholder="Link 1 — YouTube / TikTok / SoundCloud">
@@ -474,6 +475,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   <div class="tab-panel" id="panelToko">
   <div class="card" id="accountCard">
     <div class="label">Toko</div>
+    <div id="storePromoBanner" class="promo-deal" style="display:none;align-items:center"><span style="font-size:24px">🔥</span><div style="font-size:13px;line-height:1.4"><b>PROMO MINGGUAN</b><br>Permanen &amp; Pro <b>-50%</b> · paket lain <b>-20%</b><br><span id="storePromoSub" style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace"></span></div></div>
     <div class="tip" style="margin-top:0;margin-bottom:12px">Login ada di tab <b>Tools</b>. Di sini kamu bisa beli / perpanjang Premium.</div>
     <div class="price" style="margin-top:0;border-top:none;padding-top:0">
       <div id="storePremiumBlock">
@@ -709,10 +711,11 @@ const EVENT_DURATION_MS = 24 * 60 * 60 * 1000;
 const EVENT_FORCE_START = new Date('2026-08-11T00:53:00+08:00'); // WITA — mulai sekarang
 
 /** Store promo: force window 3 hari dari mulai, setelah itu ikut jadwal mingguan (Minggu 00:00, 3 hari). */
+const STORE_PROMO_ALWAYS_ON = true; // true = promo aktif terus (set false untuk kembali jadwal mingguan)
 const STORE_PROMO_WEEKDAY = 0; // 0=Minggu
 const STORE_PROMO_DURATION_MS = 3 * 24 * 60 * 60 * 1000; // 3 hari
 const STORE_PROMO_FORCE_DURATION_MS = 14 * 24 * 60 * 60 * 1000; // 14 hari — notif aktif lagi
-const STORE_PROMO_FORCE_START = new Date('2026-11-18T00:00:00+08:00'); // WITA — promo aktif lagi
+const STORE_PROMO_FORCE_START = null; // null = murni jadwal mingguan (Minggu 00:00, 3 hari)
 const PRICE_PERM_NORMAL = 299000;
 const PRICE_PERM_PROMO = 89000;
 const PRICE_PRO_NORMAL = 129000;
@@ -1060,6 +1063,10 @@ function getEffectiveFreeLimit() {
 /** Jadwal promo toko mingguan (Minggu 00:00 + 3 hari) + force window */
 function getStorePromoWindow() {
   const now = new Date();
+  if (STORE_PROMO_ALWAYS_ON) {
+    const far = new Date(8640000000000000);
+    return { start: new Date(0), end: far, next: far, active: true };
+  }
   // 1) Force window
   if (STORE_PROMO_FORCE_START && !isNaN(STORE_PROMO_FORCE_START.getTime())) {
     const fStart = new Date(STORE_PROMO_FORCE_START);
@@ -1095,14 +1102,59 @@ function getStorePromoWindow() {
   }
   return { start: start, end: end, next: next, active: active };
 }
+/** Diskon otomatis: Permanen & Pro 50%, paket lain 20%. Aktif tiap Minggu 00:00 (3 hari). */
+const STORE_DISCOUNT = { 'permanen': 0.5, 'permanen_pro': 0.5 };
+const STORE_DISCOUNT_DEFAULT = 0.2;
+const STORE_NORMAL = {'1hari':20000,'2hari':30000,'3hari':40000,'7hari':70000,'30hari':150000,'permanen':300000,'permanen_pro':600000};
 function isStorePromoActive() {
-  return false; // promo dimatikan
+  return getStorePromoWindow().active;
+}
+function getStoreDiscount(pkg) {
+  if (!isStorePromoActive()) return 0;
+  return STORE_DISCOUNT[pkg] !== undefined ? STORE_DISCOUNT[pkg] : STORE_DISCOUNT_DEFAULT;
+}
+function getStorePrice(pkg, normal) {
+  return Math.round(normal * (1 - getStoreDiscount(pkg)));
 }
 function fmtRp(n) {
   return 'Rp ' + Number(n).toLocaleString('id-ID');
 }
-/** Promo/diskon dimatikan: semua harga normal (harga ada di HTML Toko). */
-function updateStorePromoUI() {}
+/** Update harga, badge, banner toko sesuai jadwal promo mingguan + notifikasi */
+function updateStorePromoUI() {
+  const win = getStorePromoWindow();
+  const on = win.active;
+  const banner = $('storePromoBanner');
+  if (banner) banner.style.display = on ? 'flex' : 'none';
+  const endTxt = STORE_PROMO_ALWAYS_ON ? '' : win.end.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' });
+  if (on && $('storePromoSub')) $('storePromoSub').textContent = STORE_PROMO_ALWAYS_ON ? 'Promo sedang berlangsung' : 'Berlaku sampai ' + endTxt + ' 00:00';
+  document.querySelectorAll('button[onclick^="openBeli("]').forEach(function(btn) {
+    const m = (btn.getAttribute('onclick') || '').match(/openBeli\('([^']+)'/);
+    if (!m) return;
+    const key = m[1];
+    const normal = STORE_NORMAL[key];
+    const pkg = btn.closest('.pkg');
+    const priceEl = pkg ? pkg.querySelector('.pkg-price') : null;
+    if (!pkg || !priceEl || normal === undefined) return;
+    let oldEl = pkg.querySelector('.pkg-old');
+    const d = getStoreDiscount(key);
+    const shown = d > 0 ? getStorePrice(key, normal) : normal;
+    if (d > 0) {
+      if (!oldEl) {
+        oldEl = document.createElement('s');
+        oldEl.className = 'pkg-old';
+        priceEl.parentNode.insertBefore(oldEl, priceEl);
+      }
+      oldEl.textContent = fmtRp(normal);
+    } else if (oldEl) {
+      oldEl.remove();
+    }
+    priceEl.textContent = fmtRp(shown);
+    if (key === 'permanen_pro') btn.textContent = 'Beli Pro · ' + Math.round(shown / 1000) + 'K';
+  });
+  if (on) {
+    notifyOnce('storepromo', 'Promo aktif! Permanen & Pro diskon 50%, paket lain diskon 20%.' + (STORE_PROMO_ALWAYS_ON ? '' : ' Berlaku sampai ' + endTxt + ' 00:00.'), 'info', 'Promo Toko');
+  }
+}
 
 function fmtCountdown(ms) {
   if (ms <= 0) return '00:00:00';
@@ -2520,6 +2572,7 @@ function updateStoreVisibility(sisaHari) {
 }
 
 function switchMode(mode) {
+  if (mode === 'upload') mode = 'link'; // fitur upload dinonaktifkan sementara
   if (mode === 'link') {
     if (!isLoggedIn) return toast('Login dulu.','info','Perlu login');
     if (getLinkLimit() < 1) {
@@ -2532,6 +2585,14 @@ function switchMode(mode) {
   $('btnUploadMode').classList.toggle('on', mode==='upload');
   $('btnLinkMode').classList.toggle('on', mode==='link');
   updateLinkInputUI();
+}
+
+/** Default tab saat buka web: Dari Link untuk user yang sudah login, Upload untuk tamu */
+function applyDefaultSourceMode() {
+  const up = $('uploadMode'), lk = $('linkMode');
+  if (up) up.style.display = 'none';
+  if (lk) lk.style.display = 'block';
+  try { updateLinkInputUI(); } catch (_) {}
 }
 
 function isMediaLink(v) {
@@ -2989,6 +3050,7 @@ const DISCORD_WEBHOOK = 'https://discord.com/api/webhooks/1535903518500585532/d5
 let currentBeli = { package: '', price: 0, label: '' };
 
 function openBeli(pkg, price, label) {
+  price = getStorePrice(pkg, price);
   currentBeli = { package: pkg, price, label };
   $('beliTitle').textContent = 'Beli ' + label + ' · Rp ' + price.toLocaleString('id-ID');
   $('beliWA').value = '';
@@ -3241,11 +3303,12 @@ if ($('trimDownloadBtn')) {
 }
 
 // Init
+try{ updateStorePromoUI(); }catch(e){ console.error('promo', e); }
 updateTotalUsers();
 updatePremiumCount();
 updateTotalMusic();
 startOnlinePresence();
-autoLogin();
+autoLogin().then(function(){ try{ applyDefaultSourceMode(); }catch(_){} });
 handleDiscordSession();
 renderHistory();
 setInterval(function(){ try{ updatePremiumCount(); }catch(_){} }, 60000);
@@ -3254,6 +3317,7 @@ document.addEventListener('visibilitychange', function(){ if (!document.hidden) 
 try{updateModeLocks();}catch(_){}
 try{updateLinkInputUI();}catch(_){}
 try{updateStoreVisibility(null);}catch(_){}
+setInterval(function(){ try{ updateStorePromoUI(); }catch(_){} }, 60000);
 updateEventBanner();
 let _lastEventActive = isFreeEventActive();
 setInterval(function(){
