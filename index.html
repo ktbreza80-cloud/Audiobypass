@@ -451,10 +451,11 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
     <div class="tip" id="descBox"><b>Rekomendasi: 3.0x / -6dB</b> · In Game ≈ <b>0.33</b><br><span style="opacity:.85">Tanpa pitch · lebih aman volume · cocok Roblox</span></div>
         <div class="label step" style="margin-top:14px">Hasil konversi</div>
-    <select class="inp" id="rbxOut">
-      <option value="download">Download MP3</option>
-      <option value="roblox">Auto upload ke Roblox</option>
-    </select>
+    <input type="hidden" id="rbxOut" value="download">
+    <div class="mode-grid">
+      <div class="mode-card on" id="outDownload" onclick="setOutput('download')"><div class="mc-t">Download MP3</div><div class="mc-s">Simpan ke HP</div></div>
+      <div class="mode-card" id="outRoblox" onclick="setOutput('roblox')"><div class="mc-t">Auto Upload Roblox</div><div class="mc-s">Pakai API key · mode Clean/Manual 1x</div></div>
+    </div>
     <div id="rbxBox" style="display:none">
       <div class="tip">Hanya untuk mode <b>Manual/Clean</b> di speed <b>1x</b>, dan audio milikmu atau yang kamu punya izinnya. API key butuh permission <b>Assets: Read + Write</b>. Key dikirim lewat server ini ke Roblox.</div>
       <input class="inp" type="password" id="rbxKey" placeholder="API key Roblox" autocomplete="off">
@@ -2043,12 +2044,4 @@ function yieldToUI() {
 function floatTo16(input) {
   const out = new Int16Array(input.length);
   for (let i = 0; i < input.length; i++) {
-    let s = Math.max(-1, Math.min(1, input[i]));
-    out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-  }
-  return out;
-}
-/** Normalize peak saja (tanpa soft-limit agresif yang bikin burik) */
-function normalizePeak(buf, targetPeak) {
-  targetPeak = targetPeak == null ? 0.98 : targetPeak;
-  let pe
+    let s = Math.m
