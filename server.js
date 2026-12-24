@@ -374,6 +374,54 @@ app.post(['/download', '/api/download'], async (req, res) => {
   }
 });
 
+// ===== AUTO UPLOAD ROBLOX =====
+// API key hanya diteruskan ke Roblox, tidak disimpan atau di-log.
+const RBX_BASE = 'https://apis.roblox.com/assets/v1';
+
+async function sendRoblox(res, url, options) {
+  try {
+    const r = await fetch(url, options);
+    const data = await r.json().catch(() => ({}));
+    res.status(r.status).json(data);
+  } catch (e) {
+    res.status(502).json({ error: 'Gagal menghubungi Roblox' });
+  }
+}
+
+app.get('/api/roblox-upload', (req, res) => {
+  const key = req.get('x-rbx-key');
+  const id = String(req.query.operationId || '');
+  if (!key || !/^[\w-]+$/.test(id)) {
+    return res.status(400).json({ error: 'Request tidak valid' });
+  }
+  sendRoblox(res, `${RBX_BASE}/operations/${id}`, { headers: { 'x-api-key': key } });
+});
+
+app.post(
+  '/api/roblox-upload',
+  express.raw({ type: 'audio/mpeg', limit: '20mb' }),
+  (req, res) => {
+    const key = req.get('x-rbx-key');
+    const type = req.get('x-rbx-creator-type');
+    const creator = String(req.get('x-rbx-creator-id') || '');
+    if (!key || !['userId', 'groupId'].includes(type) || !/^\d+$/.test(creator) || !Buffer.isBuffer(req.body)) {
+      return res.status(400).json({ error: 'Request tidak valid' });
+    }
+    let name = 'audio';
+    try { name = decodeURIComponent(req.get('x-rbx-name') || 'audio').slice(0, 50); } catch (_) {}
+
+    const form = new FormData();
+    form.append('request', JSON.stringify({
+      assetType: 'Audio',
+      displayName: name,
+      description: 'Upload via Rezzz Audio',
+      creationContext: { creator: { [type]: creator } }
+    }));
+    form.append('fileContent', new Blob([req.body], { type: 'audio/mpeg' }), 'audio.mp3');
+    sendRoblox(res, `${RBX_BASE}/assets`, { method: 'POST', headers: { 'x-api-key': key }, body: form });
+  }
+);
+
 app.listen(
   PORT,
   '0.0.0.0',
